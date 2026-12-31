@@ -4,6 +4,7 @@ import type {
   AddMembersResult,
   ContestsBoard,
   GeneratedCredential,
+  LoginCard,
   CreateShiftInput,
   CreateShiftResult,
   ShiftAchievementsGrid,
@@ -37,6 +38,8 @@ export const shiftsApi = {
     api.post<RosterSyncResult>(`/shifts/${id}/roster/sync`, { names, apply }),
   rosterCredentials: (id: number) =>
     api.post<GeneratedCredential[]>(`/shifts/${id}/roster/credentials`, {}),
+  loginCards: (id: number, target: string) =>
+    api.post<LoginCard[]>(`/shifts/${id}/roster/login-cards`, { target }),
   updateMeta: (id: number, fields: ShiftMetaInput) =>
     api.patch<ShiftSummary>(`/shifts/${id}`, fields),
 

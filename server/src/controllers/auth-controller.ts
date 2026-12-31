@@ -21,6 +21,15 @@ export async function login(req: Request, res: Response): Promise<void> {
   res.json(await authService.login(input));
 }
 
+export async function loginByQr(req: Request, res: Response): Promise<void> {
+  res.set("Cache-Control", "no-store");
+  const code = req.body?.code;
+  if (typeof code !== "string" || !/^[0-9a-f]{32}$/.test(code)) {
+    throw new AppError(400, "Неверный формат QR-кода.");
+  }
+  res.json(await authService.loginByQr(code));
+}
+
 export async function me(req: Request, res: Response): Promise<void> {
   if (!req.auth) {
     throw new AppError(401, "Not authenticated");

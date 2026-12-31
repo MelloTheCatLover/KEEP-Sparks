@@ -2,12 +2,13 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { clearToken, getToken, setToken } from "../../shared/api/client";
 import { authApi } from "./auth-api";
-import type { LoginInput, User } from "./types";
+import type { AuthResponse, LoginInput, User } from "./types";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (input: LoginInput) => Promise<void>;
+  loginByQr: (code: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -32,10 +33,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  async function login(input: LoginInput): Promise<void> {
-    const { token, user } = await authApi.login(input);
+  function startSession({ token, user }: AuthResponse) {
     setToken(token);
     setUser(user);
+  }
+
+  async function login(input: LoginInput) {
+    startSession(await authApi.login(input));
+  }
+
+  async function loginByQr(code: string) {
+    startSession(await authApi.loginByQr(code));
   }
 
   function logout(): void {
@@ -49,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout, refreshUser }}
+      value={{ user, loading, login, loginByQr, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>

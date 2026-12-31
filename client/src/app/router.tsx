@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { LoginPage } from "../features/auth/LoginPage";
+import { QrLoginPage } from "../features/auth/QrLoginPage";
 import { ChildLayout } from "../features/child/ChildLayout";
 import { ChildHomePage } from "../features/child/ChildHomePage";
 import { MyShiftPage } from "../features/child/MyShiftPage";
@@ -33,6 +34,7 @@ import {
 } from "../shared/ui/route-guards";
 
 export const router = createBrowserRouter([
+  { path: "/login/qr", element: <QrLoginPage /> },
   {
     element: <GuestRoute />,
     children: [{ path: "/login", element: <LoginPage /> }],
@@ -64,6 +66,12 @@ export const router = createBrowserRouter([
       {
         element: <AdminRoute />,
         children: [
+          {
+            path: "/admin/shifts/:id/qr",
+            lazy: async () => ({
+              Component: (await import("../features/shifts/LoginCardsPage")).LoginCardsPage,
+            }),
+          },
           {
             path: "/admin",
             element: <AdminLayout />,

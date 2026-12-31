@@ -145,7 +145,8 @@ export function ShiftDetailPage() {
             {!shift.in_rating && " · не в рейтинге"}
           </p>
         </div>
-        <div className="flex shrink-0 gap-3 text-sm text-[var(--color-brand)]">
+        <div className="flex flex-wrap justify-end gap-3 text-sm text-[var(--color-brand)]">
+          <Link to={`/admin/shifts/${shift.shift_id}/qr`}>QR-коды для входа</Link>
           <Link to={`/admin/shifts/${shift.shift_id}/live`}>Ведение</Link>
           <Link to={`/admin/shifts/${shift.shift_id}/event`}>День рождения</Link>
           <Link to={`/admin/shifts/${shift.shift_id}/trials`}>Испытания</Link>

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import * as shiftsService from "../services/shifts-service";
 import * as contestsService from "../services/contests-service";
+import { issueLoginCards } from "../services/login-cards-service";
 import { AppError } from "../middleware/error";
 import { isAdmin } from "../middleware/admin";
 import { AchievementEdit, RosterRow, ShiftMetaInput } from "../types/shifts";
@@ -92,6 +93,16 @@ function shiftId(req: Request): number {
     throw new AppError(400, "Invalid shift id");
   }
   return id;
+}
+
+export async function loginCards(req: Request, res: Response): Promise<void> {
+  res.set("Cache-Control", "no-store");
+  const target = req.body?.target;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof target !== "string" || (target !== "all" && !uuid.test(target))) {
+    throw new AppError(400, "Выберите участника или всю смену.");
+  }
+  res.json(await issueLoginCards(shiftId(req), target === "all" ? null : target));
 }
 
 // Перевыдать номера смене: номера с генерации — снимок, а искры и ростер

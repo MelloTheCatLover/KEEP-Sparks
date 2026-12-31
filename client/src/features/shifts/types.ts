@@ -39,6 +39,13 @@ export interface ShiftDetail extends ShiftSummary {
   ranking: ShiftRankEntry[];
 }
 
+export interface LoginCard {
+  name: string;
+  number: number | null;
+  code: string;
+  expires_at: string;
+}
+
 // counts keyed by settings.name (e.g. "reality_winner").
 export interface ShiftMemberRow {
   user_id: string;
