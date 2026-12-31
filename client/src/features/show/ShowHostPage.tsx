@@ -1,17 +1,31 @@
 import { useState } from "react";
+import { Button } from "../../shared/ui/Button";
 import { showApi } from "./show-api";
 import type { Show, Game } from "./show-api";
 import { gameNames, message, usePoll } from "./useShow";
-import { Shell, Status, Results, EntryView, SnowBoard } from "./ShowUI";
+import { Shell, TeamRoll, Results, EntryView, SnowBoard } from "./ShowUI";
+
+const prompts = {
+  answers: "Что Дед Мороз сказал бы, если бы пришёл на KEEP?",
+  drawing: "Нарисуйте новогоднего снеговика",
+  snow: "",
+};
+
+const phases = {
+  lobby: "Сбор команд",
+  play: "Идёт раунд",
+  review: "Проверка работ",
+  vote: "Голосование",
+  results: "Итоги",
+};
 
 export function ShowHostPage() {
   const { state: s, setState, error } = usePoll(showApi.host);
-  const [game, setGame] = useState<Game>("answers"),
-    [prompt, setPrompt] = useState(
-      "Что Дед Мороз сказал бы, если бы пришёл на KEEP?",
-    ),
-    [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState("");
+  const [game, setGame] = useState<Game>("answers");
+  const [tasks, setTasks] = useState(prompts);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
   async function act(fn: () => Promise<Show>) {
     setBusy(true);
     setNotice("");
@@ -23,150 +37,148 @@ export function ShowHostPage() {
       setBusy(false);
     }
   }
+
+  const prompt = tasks[game];
   const hasEntries = s?.entries.some((e) => !e.hidden);
   const action = (name: string, extra: object = {}) =>
     s && void act(() => showApi.action(s.round, name, extra));
+
   return (
-    <Shell>
-      <h1>Пульт ведущего</h1>
+    <Shell view="host">
+      <div className="keepHostHeading">
+        <h1>Пульт ведущего</h1>
+        {s && (
+          <div className="keepLinks">
+            <a href={"/show/screen/" + s.code} target="_blank" rel="noreferrer">
+              Экран зала ↗
+            </a>
+            <a href="/show" target="_blank" rel="noreferrer">
+              Вход команд ↗
+            </a>
+          </div>
+        )}
+      </div>
       {(notice || error) && (
         <p role="alert" className="keepError">
           {notice || error}
         </p>
       )}
       {!s ? (
-        <button
-          disabled={busy || !!error}
-          onClick={() => void act(() => showApi.create(null))}
-        >
-          Создать шоу на 6 команд
-        </button>
+        <section className="keepIntro">
+          <div>
+            <h2>Шесть команд, три игры</h2>
+            <p>
+              Раздайте по одному коду на команду. Задания и счёт появятся на
+              отдельном экране для зала.
+            </p>
+            <Button
+              disabled={busy || !!error}
+              onClick={() => void act(() => showApi.create(null))}
+            >
+              Создать шоу на 6 команд
+            </Button>
+          </div>
+          <div className="keepWinter" />
+        </section>
       ) : (
         <>
-          <div className="keepRow">
-            <Status s={s} />
-            <a href={"/show/screen/" + s.code} target="_blank" rel="noreferrer">
-              Открыть экран зала ↗
-            </a>
-            <a href="/show" target="_blank" rel="noreferrer">
-              Страница команд ↗
-            </a>
-          </div>
-          <details open={s.phase === "lobby"}>
-            <summary>Коды команд (только ведущему)</summary>
-            <div className="keepGrid">
-              {s.teams.map((t) => (
-                <div key={t.id} className="keepCard">
-                  <h3>
-                    {t.name} · {t.members} чел.
-                  </h3>
-                  <code className="keepCode">{t.joinCode}</code>
-                  <p>{t.connected ? "● Подключена" : "○ Ожидание"}</p>
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "Выдать новый код? Старый телефон потеряет доступ.",
-                        )
-                      )
-                        action("reconnect", { teamId: t.id });
-                    }}
+          <div className="keepHostDesk">
+            <section className="keepRound">
+              {s.phase === "lobby" || s.phase === "results" ? (
+                <>
+                  <h2>
+                    {s.phase === "lobby" ? "Первый раунд" : "Следующий раунд"}
+                  </h2>
+                  <fieldset>
+                    <legend className="sr-only">Выберите игру</legend>
+                    {(Object.keys(gameNames) as Game[]).map((id, i) => (
+                      <label key={id} className="keepChoice">
+                        <input
+                          type="radio"
+                          name="game"
+                          checked={game === id}
+                          onChange={() => setGame(id)}
+                        />
+                        <span>0{i + 1}</span>
+                        {gameNames[id]}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {game !== "snow" ? (
+                    <label className="keepTask">
+                      {game === "drawing" ? "Что рисуем" : "Вопрос командам"}
+                      <textarea
+                        rows={3}
+                        value={prompt}
+                        maxLength={180}
+                        onChange={(e) =>
+                          setTasks({ ...tasks, [game]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <p>
+                      У команд 30 секунд. Снежинки можно собирать встряхиванием
+                      или нажатием на экран.
+                    </p>
+                  )}
+                  <Button
+                    disabled={busy || (!prompt.trim() && game !== "snow")}
+                    onClick={() => action("start", { game, prompt })}
                   >
-                    Новый код
-                  </button>
-                </div>
-              ))}
-            </div>
-          </details>
-          {(s.phase === "lobby" || s.phase === "results") && (
-            <section className="keepCard">
-              <h2>Следующий раунд</h2>
-              <label>
-                Интерактив
-                <select
-                  value={game}
-                  onChange={(e) => {
-                    const g = e.target.value as Game;
-                    setGame(g);
-                    setPrompt(
-                      g === "drawing"
-                        ? "Нарисуйте новогоднего снеговика"
-                        : g === "answers"
-                          ? "Что Дед Мороз сказал бы, если бы пришёл на KEEP?"
-                          : "",
-                    );
-                  }}
-                >
-                  {Object.entries(gameNames).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {game !== "snow" && (
-                <label>
-                  Задание
-                  <input
-                    value={prompt}
-                    maxLength={180}
-                    onChange={(e) => setPrompt(e.target.value)}
-                  />
-                </label>
+                    Запустить раунд
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className="keepKicker">{phases[s.phase]}</p>
+                  <h2>{s.game && gameNames[s.game]}</h2>
+                  {s.game !== "snow" && (
+                    <p className="keepPrompt">{s.prompt}</p>
+                  )}
+                  {s.phase === "play" && s.game !== "snow" && (
+                    <Button disabled={busy} onClick={() => action("review")}>
+                      Закрыть приём и проверить работы
+                    </Button>
+                  )}
+                  {s.phase === "vote" && (
+                    <Button disabled={busy} onClick={() => action("finish")}>
+                      Показать результаты
+                    </Button>
+                  )}
+                  {s.phase === "play" && s.game === "snow" && (
+                    <Button
+                      disabled={busy || s.now < (s.endsAt ?? 0)}
+                      onClick={() => action("finish")}
+                    >
+                      Завершить раунд
+                    </Button>
+                  )}
+                </>
               )}
-              <button
-                disabled={busy || (!prompt.trim() && game !== "snow")}
-                onClick={() => action("start", { game, prompt })}
-              >
-                Запустить раунд
-              </button>
             </section>
-          )}
-          {s.game && (
-            <h2>
-              {gameNames[s.game]} ·{" "}
-              {s.phase === "play"
-                ? "Игра идёт"
-                : s.phase === "review"
-                  ? "Проверка работ"
-                  : s.phase === "vote"
-                    ? "Голосование"
-                    : s.phase === "results"
-                      ? "Итоги"
-                      : ""}
-            </h2>
-          )}
-          {s.phase === "play" && s.game !== "snow" && (
-            <>
-              <h3>{s.prompt}</h3>
-              <div className="keepGrid">
-                {s.teams.map((t) => (
-                  <div className="keepCard" key={t.id}>
-                    {t.name}
-                    <p>{t.submitted ? "✓ Готово" : "Ожидание"}</p>
-                  </div>
-                ))}
-              </div>
-              <button disabled={busy} onClick={() => action("review")}>
-                Закрыть приём и проверить работы
-              </button>
-            </>
-          )}
+            <section className="keepRegister">
+              {s.phase === "results" ? (
+                <Results s={s} />
+              ) : s.game === "snow" ? (
+                <SnowBoard s={s} />
+              ) : (
+                <TeamRoll s={s} host />
+              )}
+            </section>
+          </div>
           {s.phase === "review" && (
             <>
-              {!hasEntries && (
-                <p>
-                  Нет работ для показа. Можно завершить раунд без начисления
-                  баллов.
-                </p>
-              )}
-              <div className="keepGrid">
+              <div className="keepGallery">
                 {s.entries.map((e) => (
-                  <article className="keepCard" key={e.id}>
-                    <h3>Команда {e.id}</h3>
+                  <article key={e.id} className={e.hidden ? "keepHidden" : ""}>
+                    <h3>
+                      Команда {e.id}
+                      {e.hidden && " · Скрыто"}
+                    </h3>
                     <EntryView entry={e.entry} />
                     <button
+                      className="keepQuiet"
                       disabled={busy}
                       onClick={() => action("hide", { teamId: e.id })}
                     >
@@ -175,38 +187,49 @@ export function ShowHostPage() {
                   </article>
                 ))}
               </div>
-              <button
+              {!hasEntries && (
+                <p>Нет работ для показа. Баллы за этот раунд не начислятся.</p>
+              )}
+              <Button
                 disabled={busy}
                 onClick={() => action(hasEntries ? "vote" : "finish")}
               >
                 {hasEntries
                   ? "Показать работы и открыть голосование"
                   : "Завершить без голосования"}
-              </button>
+              </Button>
             </>
           )}
-          {s.phase === "vote" && (
-            <>
-              <p>Проголосовали {s.teams.filter((t) => t.voted).length} из 6</p>
-              <button disabled={busy} onClick={() => action("finish")}>
-                Показать результаты
-              </button>
-            </>
-          )}
-          {s.phase === "play" && s.game === "snow" && (
-            <>
-              <SnowBoard s={s} />
-              <button
-                disabled={busy || s.now < (s.endsAt ?? 0)}
-                onClick={() => action("finish")}
-              >
-                Завершить раунд
-              </button>
-            </>
-          )}
-          {s.phase === "results" && <Results s={s} />}
+          <details className="keepCodes" open={s.phase === "lobby"}>
+            <summary>
+              Коды команд <span>Только для ведущего</span>
+            </summary>
+            <ul>
+              {s.teams.map((t) => (
+                <li key={t.id}>
+                  <span>{t.name}</span>
+                  <code>{t.joinCode}</code>
+                  <button
+                    className="keepQuiet"
+                    disabled={busy}
+                    aria-label={`Новый код для команды ${t.id}`}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Выдать новый код для команды ${t.id}? Старый телефон потеряет доступ.`,
+                        )
+                      )
+                        action("reconnect", { teamId: t.id });
+                    }}
+                  >
+                    Новый код
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
           <button
-            className="keepSecondary"
+            className="keepQuiet keepReset"
             disabled={busy}
             onClick={() => {
               if (

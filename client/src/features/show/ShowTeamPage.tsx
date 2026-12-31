@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import { Button } from "../../shared/ui/Button";
 import { ApiError } from "../../shared/api/client";
 import { showApi, teamToken, setTeamToken, clearTeamToken } from "./show-api";
 import type { Show, Stroke } from "./show-api";
 import { gameNames, message, usePoll } from "./useShow";
-import { Shell, Status, Results, EntryView, Drawing } from "./ShowUI";
+import { Shell, Status, Results, EntryView, Drawing, Turn } from "./ShowUI";
 
 function DrawGame({
   members,
@@ -58,10 +59,8 @@ function DrawGame({
   }
   return (
     <>
-      <h2>
-        Участник {turn + 1} из {members}
-      </h2>
-      <p>Нарисуй свой элемент. Рисунки предыдущих участников скрыты.</p>
+      <Turn turn={turn} members={members} />
+      <p>Дорисуй свою часть. Остальное увидите в зале.</p>
       {full && (
         <p>
           Лимит рисунка на этом ходу исчерпан. Можно отменить линию или
@@ -78,13 +77,13 @@ function DrawGame({
       />
       <div className="keepRow">
         <button
-          className="keepSecondary"
+          className="keepQuiet"
           disabled={busy || strokes.length === start}
           onClick={() => setStrokes((a) => a.slice(0, -1))}
         >
           Отменить линию
         </button>
-        <button
+        <Button
           disabled={busy || strokes.length === start}
           onClick={() => {
             if (turn === members - 1) submit(strokes);
@@ -96,7 +95,7 @@ function DrawGame({
           }}
         >
           {turn === members - 1 ? "Отправить рисунок" : "Передать телефон"}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -153,22 +152,51 @@ function SnowGame({ s, send }: { s: Show; send: (n: number) => void }) {
   }
   return (
     <>
-      <h2>{active ? "Встряхивайте телефон!" : "Время вышло. Ждём итогов."}</h2>
-      <div className="keepTimer">
-        {Math.max(0, Math.ceil(((s.endsAt ?? 0) - s.now) / 1000))}
-        <small>с</small>
+      <div className="keepSnowStats">
+        <p>
+          Осталось
+          <strong>
+            {Math.max(0, Math.ceil(((s.endsAt ?? 0) - s.now) / 1000))} сек
+          </strong>
+        </p>
+        <p>
+          Снежинок
+          <strong>{s.teams.find((t) => t.id === s.me?.id)?.snow ?? 0}</strong>
+        </p>
       </div>
-      <strong className="keepNumber">
-        {s.teams.find((t) => t.id === s.me?.id)?.snow ?? 0}
-      </strong>
-      <p>Собрано снежинок</p>
-      <button disabled={!active || motion} onClick={() => void enable()}>
-        {motion ? "Датчик включён" : "Включить датчик движения"}
-      </button>
-      {err && <p>{err}</p>}
-      <button className="keepSnowButton" disabled={!active} onClick={add}>
-        ❄<small>Нажимай быстро, если датчик недоступен</small>
-      </button>
+      {active ? (
+        <>
+          <button className="keepSnowButton" onClick={add}>
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              {[0, 60, 120, 180, 240, 300].map((angle) => (
+                <path
+                  key={angle}
+                  d="M50 50V5m-13 12 13 12 13-12"
+                  transform={`rotate(${angle} 50 50)`}
+                  stroke="currentColor"
+                  strokeWidth="5"
+                  fill="none"
+                />
+              ))}
+            </svg>
+            Собрать снежинку
+          </button>
+          <p>
+            Нажимайте на снежинку или встряхивайте телефон с включённым
+            датчиком.
+          </p>
+          <button
+            className="keepQuiet"
+            disabled={motion}
+            onClick={() => void enable()}
+          >
+            {motion ? "Датчик включён" : "Включить датчик движения"}
+          </button>
+          {err && <p role="alert">{err}</p>}
+        </>
+      ) : (
+        <h2>Время вышло. Ждём итогов.</h2>
+      )}
     </>
   );
 }
@@ -230,60 +258,71 @@ export function ShowTeamPage() {
     [play],
   );
   return (
-    <Shell>
+    <Shell ticket={!connected || s?.phase === "lobby"}>
       {!connected ? (
         <>
           <h1>Вход команды</h1>
-          <p>Введите код, который выдал ведущий.</p>
           <form
-            className="keepCard"
+            className="keepJoin"
             onSubmit={(e) => {
               e.preventDefault();
-              void join();
+              if (!busy && code.trim().length === 8) void join();
             }}
           >
             <label>
-              Код команды
+              Введите код от ведущего
               <input
                 autoComplete="off"
                 value={code}
+                aria-label="Код команды"
+                placeholder="········"
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 autoCapitalize="characters"
                 spellCheck={false}
                 maxLength={8}
               />
             </label>
-            <button disabled={busy || code.trim().length !== 8}>
-              Подключиться
-            </button>
+            <Button disabled={busy || code.trim().length !== 8}>
+              {busy ? "Подключаем…" : "Подключиться"}
+            </Button>
           </form>
+          <p className="keepStub">Один телефон на всю команду</p>
         </>
       ) : !s ? (
         <h1>Подключение…</h1>
       ) : (
         <>
-          <h1>{myTeam?.name}</h1>
-          {s.game && <h2>{gameNames[s.game]}</h2>}
+          {s.game ? (
+            <>
+              <p className="keepKicker">
+                {myTeam?.name} · {myTeam?.points} б.
+              </p>
+              <h1>{gameNames[s.game]}</h1>
+            </>
+          ) : (
+            <h1>{myTeam?.name}</h1>
+          )}
           {s.phase === "lobby" && (
             <>
+              <p className="keepPrompt">Вы в игре. Ждём начала.</p>
               <Status s={s} />
-              <p>Ждём начала игры.</p>
+              <p className="keepStub">Задание появится здесь</p>
             </>
           )}
           {s.phase === "play" &&
             s.game === "answers" &&
             (myTeam?.submitted ? (
-              <h3>Ответ принят!</h3>
+              <p className="keepReceipt">Ответ принят!</p>
             ) : (
               <form
                 key={s.round}
-                className="keepCard"
+                className="keepResponse"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void play("submit", { entry: answer });
                 }}
               >
-                <h3>{s.prompt}</h3>
+                <p className="keepPrompt">{s.prompt}</p>
                 <textarea
                   aria-label="Ответ команды"
                   value={answer}
@@ -293,18 +332,21 @@ export function ShowTeamPage() {
                   maxLength={160}
                   placeholder="Ваш общий ответ"
                 />
-                <button disabled={busy || !answer.trim()}>
-                  Отправить ответ
-                </button>
+                <div className="keepRow">
+                  <small>{answer.length} / 160</small>
+                  <Button disabled={busy || !answer.trim()}>
+                    Отправить ответ
+                  </Button>
+                </div>
               </form>
             ))}
           {s.phase === "play" &&
             s.game === "drawing" &&
             (myTeam?.submitted ? (
-              <h3>Рисунок принят!</h3>
+              <p className="keepReceipt">Рисунок принят!</p>
             ) : (
               <>
-                <h3>{s.prompt}</h3>
+                <p className="keepPrompt">{s.prompt}</p>
                 <DrawGame
                   key={s.round}
                   members={myTeam?.members ?? 7}
@@ -317,11 +359,11 @@ export function ShowTeamPage() {
             <SnowGame key={s.round} s={s} send={snowSend} />
           )}
           {s.phase === "review" && (
-            <h3>Ведущий проверяет работы. Скоро голосование.</h3>
+            <p className="keepPrompt">Ведущий проверяет работы. Ждём показа.</p>
           )}
           {s.phase === "vote" &&
             (s.me?.vote !== undefined ? (
-              <h3>Голос принят!</h3>
+              <p className="keepReceipt">Голос принят!</p>
             ) : (
               <>
                 <h3>
@@ -332,15 +374,15 @@ export function ShowTeamPage() {
                 {s.entries
                   .filter((e) => e.id !== s.me?.id)
                   .map((e) => (
-                    <article className="keepCard" key={e.id}>
+                    <article className="keepEntry" key={e.id}>
                       <h3>Команда {e.id}</h3>
                       <EntryView entry={e.entry} />
-                      <button
+                      <Button
                         disabled={busy}
                         onClick={() => void play("vote", { teamId: e.id })}
                       >
-                        Голосовать
-                      </button>
+                        Голосовать за команду {e.id}
+                      </Button>
                     </article>
                   ))}
               </>

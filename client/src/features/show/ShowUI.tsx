@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import type { Show, Stroke, Entry } from "./show-api";
+import "@fontsource/oswald/700.css";
+import "@fontsource/pt-mono/400.css";
+import "@fontsource/pt-serif/400-italic.css";
 import "./show.css";
 
 const palette = [
@@ -16,29 +19,87 @@ const palette = [
 
 export function Shell({
   children,
-  screen = false,
+  view = "team",
+  ticket = false,
 }: {
   children: ReactNode;
-  screen?: boolean;
+  view?: "host" | "screen" | "team";
+  ticket?: boolean;
 }) {
   return (
-    <main className={"keepShow" + (screen ? " keepScreen" : "")}>
-      <header className="keepHeader">
-        <span className="keepLogo">
-          KEEP<span>.</span>
-        </span>
-        <span>НОВОГОДНЕЕ ШОУ</span>
-      </header>
-      {children}
+    <main className={`keepShow keep-${view}${ticket ? " keepTicket" : ""}`}>
+      <div className="keepSheet">
+        <header className="keepHeader">
+          <span className="keepLogo">KEEP</span>
+          <span className="keepRule" />
+          <span>Новогоднее шоу</span>
+        </header>
+        {ticket && <div className="keepWinter" />}
+        <div className="keepBody">{children}</div>
+      </div>
     </main>
   );
 }
 
 export function Status({ s }: { s: Show }) {
   return (
-    <p className="keepMuted">
-      {s.teams.filter((t) => t.connected).length} / 6 команд подключено
+    <p className="keepStatus">
+      Команд в игре{" "}
+      <b>
+        {s.teams.filter((t) => t.connected).length} из {s.teams.length}
+      </b>
     </p>
+  );
+}
+
+export function TeamRoll({ s, host = false }: { s: Show; host?: boolean }) {
+  const lobby = s.phase === "lobby";
+  const vote = s.phase === "vote";
+  const field = lobby ? "connected" : vote ? "voted" : "submitted";
+  const done = lobby ? "В игре" : vote ? "Голос есть" : "Сдано";
+  return (
+    <>
+      {lobby ? (
+        <Status s={s} />
+      ) : (
+        <p className="keepStatus">
+          {vote ? "Голосов" : "Работ сдано"}
+          <b>
+            {s.teams.filter((t) => t[field]).length} из {s.teams.length}
+          </b>
+        </p>
+      )}
+      <ul className="keepRoll">
+        {s.teams.map((t) => (
+          <li key={t.id}>
+            <strong>{t.name}</strong>
+            {host && <span>{t.members} чел.</span>}
+            <span className={t[field] ? "keepReady" : ""}>
+              {t[field] ? done : s.phase === "play" ? "В работе" : "Ждём"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function Turn({ turn, members }: { turn: number; members: number }) {
+  return (
+    <div className="keepTurn">
+      <strong>
+        Ход {turn + 1} из {members}
+      </strong>
+      <div aria-hidden="true">
+        {palette.slice(0, members).map((color, i) => (
+          <span
+            key={color}
+            style={{ backgroundColor: color }}
+            className={i === turn ? "current" : ""}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -104,21 +165,36 @@ export function Results({ s }: { s: Show }) {
     (a, b) => b.points - a.points || a.id - b.id,
   );
   return (
-    <section className="keepGrid">
-      {ordered.map((t) => (
-        <article key={t.id} className="keepCard">
-          <h3>{t.name}</h3>
-          <strong className="keepNumber">{t.points}</strong>
-          <p>Всего баллов</p>
-          {s.result && (
-            <p>
-              {s.result.find((r) => r.id === t.id)?.score ?? 0}{" "}
-              {s.game === "snow" ? "движений" : "голосов"} в раунде
-            </p>
-          )}
-        </article>
-      ))}
-    </section>
+    <table className="keepResults">
+      <caption>Общий зачёт</caption>
+      <thead>
+        <tr>
+          <th>Место</th>
+          <th>Команда</th>
+          <th>{s.game === "snow" ? "Снежинки" : "Голоса"}</th>
+          <th>Баллы</th>
+        </tr>
+      </thead>
+      <tbody>
+        {ordered.map((t) => {
+          const place =
+            ordered.findIndex((team) => team.points === t.points) + 1;
+          return (
+            <tr
+              key={t.id}
+              className={place === 1 && t.points > 0 ? "keepLeader" : ""}
+            >
+              <td>{place}</td>
+              <th scope="row">{t.name}</th>
+              <td>{s.result?.find((r) => r.id === t.id)?.score ?? 0}</td>
+              <td>
+                <strong>{t.points}</strong>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -126,22 +202,22 @@ export function SnowBoard({ s }: { s: Show }) {
   const remain = Math.max(0, Math.ceil(((s.endsAt ?? 0) - s.now) / 1000));
   const max = Math.max(1, ...s.teams.map((t) => t.snow));
   return (
-    <>
+    <div className="keepSnowBoard">
       <div className="keepTimer">
         {remain}
-        <small>с</small>
+        <small> сек</small>
       </div>
-      <div className="keepSnowGrid">
+      <ol>
         {s.teams.map((t) => (
-          <div className="keepCard" key={t.id}>
-            <h3>{t.name}</h3>
-            <strong className="keepNumber">{t.snow}</strong>
+          <li key={t.id}>
+            <span>{t.name}</span>
             <div className="keepTrack">
               <div style={{ width: (100 * t.snow) / max + "%" }} />
             </div>
-          </div>
+            <strong>{t.snow}</strong>
+          </li>
         ))}
-      </div>
-    </>
+      </ol>
+    </div>
   );
 }
