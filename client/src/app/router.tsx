@@ -36,6 +36,18 @@ import {
 export const router = createBrowserRouter([
   { path: "/login/qr", element: <QrLoginPage /> },
   {
+    path: "/show",
+    lazy: async () => ({
+      Component: (await import("../features/show/ShowPages")).ShowTeamPage,
+    }),
+  },
+  {
+    path: "/show/screen/:code",
+    lazy: async () => ({
+      Component: (await import("../features/show/ShowPages")).ShowScreenPage,
+    }),
+  },
+  {
     element: <GuestRoute />,
     children: [{ path: "/login", element: <LoginPage /> }],
   },
@@ -93,6 +105,12 @@ export const router = createBrowserRouter([
               { path: "shifts/:id/live", element: <LivePage /> },
               { path: "shifts/:id/event", element: <EventPage /> },
               { path: "shifts/:id/trials", element: <TrialsPage /> },
+              {
+                path: "show",
+                lazy: async () => ({
+                  Component: (await import("../features/show/ShowPages")).ShowHostPage,
+                }),
+              },
               { path: "settings", element: <SettingsPage /> },
             ],
           },
